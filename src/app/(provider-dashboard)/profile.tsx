@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView } from 'react-native';
 import { useAuthStore } from '../../store/authStore';
-import { User, Mail, Phone, MapPin, Building, CreditCard } from 'lucide-react-native';
+import { User, Mail, Phone, MapPin, Building, CreditCard, BadgeCheck, Settings } from 'lucide-react-native';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
+import { useAppTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n';
+import { useRouter } from 'expo-router';
 
 export default function ProfileScreen() {
-  const { user, logout } = useAuthStore();
-  const { showToast, earnings, withdraw } = useMarketplaceStore();
+  const { user, logout } = useAuthStore() || {};
+  const { showToast, earnings = 0, withdraw } = useMarketplaceStore() || {};
   const [isAvailable, setIsAvailable] = useState(true);
   const [withdrawalMethod, setWithdrawalMethod] = useState('Easypaisa');
+  const { colors } = useAppTheme();
+  const { t } = useTranslation();
+  const router = useRouter();
 
-  if (!user) return null;
+  if (!user || !user.id) return null;
 
   const handleWithdraw = () => {
     if (earnings <= 0) {
@@ -23,41 +29,55 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: 40 }}>
       <View style={styles.avatarContainer}>
-        <View style={styles.avatar}>
+        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
           <User color="#fff" size={40} />
         </View>
-        <Text style={styles.name}>{user.name}</Text>
-        <Text style={styles.roleBadge}>SERVICE PROVIDER</Text>
+        <Text style={[styles.name, { color: colors.text }]}>{user?.name || 'Provider'}</Text>
+        {user?.jobTitle ? (
+          <Text style={[styles.jobTitle, { color: colors.textSecondary }]}>{user.jobTitle}</Text>
+        ) : null}
+        
+        <View style={styles.badgesRow}>
+          <Text style={[styles.roleBadge, { backgroundColor: colors.primary + '20', color: colors.primary }]}>
+            {t('tabs.profile')}
+          </Text>
+          {user?.cnicVerified && (
+            <View style={[styles.cnicBadge, { backgroundColor: '#E8F5E9' }]}>
+              <BadgeCheck color="#2E7D32" size={14} style={{ marginRight: 4 }} />
+              <Text style={{ color: '#2E7D32', fontSize: 12, fontWeight: 'bold' }}>CNIC Verified</Text>
+            </View>
+          )}
+        </View>
       </View>
 
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.border }]}>
         <View style={styles.rowToggle}>
-          <Text style={styles.infoTitle}>Taking new requests?</Text>
+          <Text style={[styles.infoTitle, { color: colors.text }]}>Taking new requests?</Text>
           <Switch 
             value={isAvailable} 
             onValueChange={setIsAvailable} 
-            trackColor={{ false: '#767577', true: '#81b0ff' }}
-            thumbColor={isAvailable ? '#208AEF' : '#f4f3f4'}
+            trackColor={{ false: colors.border, true: colors.primary + '80' }}
+            thumbColor={isAvailable ? colors.primary : '#f4f3f4'}
           />
         </View>
       </View>
 
-      <Text style={styles.header}>Withdrawal Methods</Text>
-      <View style={styles.card}>
+      <Text style={[styles.header, { color: colors.text }]}>Withdrawal Methods</Text>
+      <View style={[styles.card, { backgroundColor: colors.card, shadowColor: colors.border }]}>
         {['JazzCash', 'Easypaisa', 'Nayapay', 'Sadapay', 'Bank Transfer'].map((method) => (
           <TouchableOpacity 
             key={method} 
-            style={styles.methodRow} 
+            style={[styles.methodRow, { borderBottomColor: colors.border }]} 
             onPress={() => setWithdrawalMethod(method)}
           >
             <View style={styles.methodLeft}>
-              <CreditCard color="#666" size={20} />
-              <Text style={styles.methodText}>{method}</Text>
+              <CreditCard color={colors.textSecondary} size={20} />
+              <Text style={[styles.methodText, { color: colors.text }]}>{method}</Text>
             </View>
-            <View style={[styles.radioOuter, withdrawalMethod === method && styles.radioActiveOuter]}>
-              {withdrawalMethod === method && <View style={styles.radioInner} />}
+            <View style={[styles.radioOuter, { borderColor: colors.border }, withdrawalMethod === method && { borderColor: colors.primary }]}>
+              {withdrawalMethod === method && <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />}
             </View>
           </TouchableOpacity>
         ))}
@@ -67,8 +87,9 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
 
-      <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-        <Text style={styles.logoutTxt}>Log Out</Text>
+      <TouchableOpacity style={styles.settingsBtn} onPress={() => router.push('/settings')}>
+        <Settings color="#fff" size={20} style={{ marginRight: 8 }} />
+        <Text style={styles.settingsTxt}>App Settings</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -77,10 +98,13 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, backgroundColor: '#f9f9f9' },
   avatarContainer: { alignItems: 'center', marginTop: 24, marginBottom: 24 },
-  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#4CAF50', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  name: { fontSize: 24, fontWeight: 'bold', color: '#333' },
-  roleBadge: { marginTop: 4, backgroundColor: '#E8F5E9', color: '#2E7D32', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, fontWeight: 'bold', fontSize: 12, overflow: 'hidden' },
-  card: { backgroundColor: '#fff', padding: 16, borderRadius: 12, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, marginBottom: 16 },
+  avatar: { width: 80, height: 80, borderRadius: 40, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+  name: { fontSize: 24, fontWeight: 'bold' },
+  jobTitle: { fontSize: 16, marginTop: 4, fontWeight: '500' },
+  badgesRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  roleBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, fontWeight: 'bold', fontSize: 12, overflow: 'hidden' },
+  cnicBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' },
+  card: { padding: 16, borderRadius: 12, elevation: 2, shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, marginBottom: 16 },
   rowToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   infoTitle: { fontSize: 16, fontWeight: 'bold', color: '#333' },
   header: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 12, marginTop: 8 },
@@ -92,6 +116,6 @@ const styles = StyleSheet.create({
   radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#208AEF' },
   withdrawBtn: { backgroundColor: '#4CAF50', padding: 16, borderRadius: 8, alignItems: 'center', marginTop: 16 },
   withdrawTxt: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  logoutBtn: { backgroundColor: '#FF3B30', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
-  logoutTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' }
+  settingsBtn: { flexDirection: 'row', backgroundColor: '#64748b', padding: 16, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  settingsTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' }
 });

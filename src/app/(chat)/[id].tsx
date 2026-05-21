@@ -1,10 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useChatStore, ChatMessage } from '../../store/chatStore';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
 import { useAuthStore } from '../../store/authStore';
-import { Send, ArrowLeft, ShieldAlert, PlusCircle, MessageSquare } from 'lucide-react-native';
+import { Send, ArrowLeft, ShieldAlert, PlusCircle, MessageSquare, ImagePlus, Camera } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n';
+import * as ImagePicker from 'expo-image-picker';
+import CustomModal from '../../components/ui/custom-modal';
 
 export default function NegotiationChatScreen() {
   const { id } = useLocalSearchParams();
@@ -16,6 +21,12 @@ export default function NegotiationChatScreen() {
   const { user } = useAuthStore();
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
+  const insets = useSafeAreaInsets();
+  const { colors } = useAppTheme();
+  const { t } = useTranslation();
+
+  const [permissionModalVisible, setPermissionModalVisible] = useState(false);
+  const [permissionMsg, setPermissionMsg] = useState('');
 
   const session = negotiationSessions[sessionId];
   
@@ -52,6 +63,41 @@ export default function NegotiationChatScreen() {
     setText('');
   };
 
+  const handlePickImage = async (useCamera: boolean = false) => {
+    try {
+      let result;
+      if (useCamera) {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+          setPermissionMsg('Sorry, we need camera permissions to make this work!');
+          setPermissionModalVisible(true);
+          return;
+        }
+        result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+        });
+      } else {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+          setPermissionMsg('Sorry, we need camera roll permissions to make this work!');
+          setPermissionModalVisible(true);
+          return;
+        }
+        result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+        });
+      }
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        sendMessage(sessionId, user.id, '📸 Image attached', result.assets[0].uri);
+      }
+    } catch (error) {
+      console.log('Error picking image:', error);
+    }
+  };
+
   const handlePlaceOrder = () => {
     const provider = providers.find(p => p.id === session.providerId);
     const serviceType = provider?.serviceCategory || 'ac';
@@ -86,14 +132,18 @@ export default function NegotiationChatScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { 
+        paddingTop: insets.top + 14, 
+        backgroundColor: colors.card,
+        borderBottomColor: colors.border 
+      }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-          <ArrowLeft color="#1a1f2c" size={24} />
+          <ArrowLeft color={colors.text} size={24} />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>{session.providerName}</Text>
-          <Text style={styles.headerSubtitle}>
-            {session.status === 'converted' ? 'Converted to Order' : 'Pre-order Negotiation'}
+          <Text style={[styles.headerTitle, { color: colors.text }]}>{session.providerName}</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
+            {session.status === 'converted' ? t('chat.converted') : t('chat.preOrder')}
           </Text>
         </View>
       </View>
@@ -148,6 +198,9 @@ export default function NegotiationChatScreen() {
             return (
               <View key={msg.id} style={[styles.bubbleContainer, isMe ? styles.myContainer : styles.theirContainer]}>
                 <View style={[styles.bubble, isMe ? styles.myBubble : styles.theirBubble]}>
+                  {msg.imageUri ? (
+                    <Image source={{ uri: msg.imageUri }} style={styles.chatImage} />
+                  ) : null}
                   <Text style={[styles.messageText, isMe ? styles.myText : styles.theirText]}>
                     {msg.text}
                   </Text>
@@ -163,26 +216,50 @@ export default function NegotiationChatScreen() {
 
       {/* Footer input action */}
       {session.status === 'active' ? (
-        <View style={styles.inputRow}>
+        <View style={[styles.inputRow, { 
+          paddingBottom: insets.bottom + 12,
+          backgroundColor: colors.card,
+          borderTopColor: colors.border
+        }]}>
+          <TouchableOpacity style={styles.attachBtn} onPress={() => handlePickImage(false)}>
+            <ImagePlus color={colors.textSecondary} size={22} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.attachBtn} onPress={() => handlePickImage(true)}>
+            <Camera color={colors.textSecondary} size={22} />
+          </TouchableOpacity>
           <TextInput
-            style={styles.input}
-            placeholder="Type your message to negotiate..."
-            placeholderTextColor="#999"
+            style={[styles.input, { 
+              backgroundColor: colors.background, 
+
+              borderColor: colors.border,
+              color: colors.text
+            }]}
+            placeholder={t('chat.typeMsg')}
+            placeholderTextColor={colors.textSecondary}
             value={text}
             onChangeText={setText}
             onSubmitEditing={handleSend}
           />
-          <TouchableOpacity style={styles.sendBtn} onPress={handleSend} activeOpacity={0.8}>
+          <TouchableOpacity style={[styles.sendBtn, { backgroundColor: colors.primary, shadowColor: colors.primary }]} onPress={handleSend} activeOpacity={0.8}>
             <Send color="#fff" size={18} />
           </TouchableOpacity>
         </View>
       ) : (
-        <View style={styles.closedFooter}>
+        <View style={[styles.closedFooter, { paddingBottom: insets.bottom + 16 }]}>
           <Text style={styles.closedFooterText}>
             ✓ Negotiation converted to Order ID: {session.linkedOrderId?.toUpperCase()}
           </Text>
         </View>
       )}
+
+      <CustomModal 
+        isVisible={permissionModalVisible}
+        onClose={() => setPermissionModalVisible(false)}
+        title="Permission Denied"
+        description={permissionMsg}
+        type="error"
+        hideCancel
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -225,7 +302,9 @@ const styles = StyleSheet.create({
   timeText: { fontSize: 9, marginTop: 4, alignSelf: 'flex-end', fontWeight: '500' },
   myTimeText: { color: 'rgba(255, 255, 255, 0.7)' },
   theirTimeText: { color: '#94a3b8' },
+  chatImage: { width: 200, height: 200, borderRadius: 12, marginBottom: 8, backgroundColor: '#e2e8f0' },
   inputRow: { flexDirection: 'row', padding: 12, backgroundColor: '#fff', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#e2e8f0', paddingBottom: Platform.OS === 'ios' ? 24 : 12 },
+  attachBtn: { padding: 8, marginRight: 4 },
   input: { flex: 1, backgroundColor: '#f8fafc', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, marginRight: 12, borderWidth: 1, borderColor: '#e2e8f0', color: '#1a1f2c' },
   sendBtn: { backgroundColor: '#208AEF', width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', shadowColor: '#208AEF', shadowOpacity: 0.15, shadowRadius: 4, elevation: 1 },
   closedFooter: { padding: 16, backgroundColor: '#e8f5e9', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#c8e6c9' },

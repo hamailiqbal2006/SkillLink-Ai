@@ -2,15 +2,19 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useMarketplaceStore } from '../store/marketplaceStore';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, StatusBar } from 'react-native';
 import { Info, CheckCircle, AlertTriangle, X } from 'lucide-react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ThemeProvider, useAppTheme } from '../context/ThemeContext';
 
-export default function RootLayout() {
+function RootApp() {
   const { isAuthenticated, user } = useAuthStore();
   const { toast, hideToast } = useMarketplaceStore();
   const segments = useSegments();
   const router = useRouter();
   const [isReady, setIsReady] = useState(false);
+  const { colors, isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const t = setTimeout(() => setIsReady(true), 150);
@@ -20,20 +24,27 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isReady) return;
     
-    const inAuthGroup = segments[0] === '(auth)';
-    
-    if (!isAuthenticated && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (isAuthenticated && inAuthGroup) {
-      if (user?.role === 'provider') {
-        router.replace('/(provider-dashboard)/jobs');
-      } else {
-        router.replace('/(tabs)');
+    // Add small delay to prevent navigation state conflicts in Expo Router
+    const timer = setTimeout(() => {
+      const inAuthGroup = segments[0] === '(auth)';
+      if (!isAuthenticated && !inAuthGroup) {
+        router.replace('/(auth)/login');
+      } else if (isAuthenticated) {
+        if (!user?.gpsLat && segments[1] !== 'location-permission') {
+          router.replace('/(auth)/location-permission');
+        } else if (user?.gpsLat && inAuthGroup) {
+          if (user?.role === 'provider') {
+            router.replace('/(provider-dashboard)/jobs');
+          } else {
+            router.replace('/(tabs)');
+          }
+        }
       }
-    }
+    }, 100);
+
+    return () => clearTimeout(timer);
   }, [isAuthenticated, user, segments, isReady]);
 
-  // Toast automatic dismiss timer
   useEffect(() => {
     if (toast.visible) {
       const timer = setTimeout(() => {
@@ -45,14 +56,15 @@ export default function RootLayout() {
 
   if (!isReady) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#208AEF" />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.background} />
       <Stack>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -60,10 +72,14 @@ export default function RootLayout() {
         <Stack.Screen name="(chat)" options={{ headerShown: false, presentation: 'modal' }} />
       </Stack>
 
-      {/* Global Premium Floating Toast Notifications */}
       {toast.visible && (
-        <View style={styles.toastContainer}>
-          <View style={[styles.toastCard, styles[toast.type] || styles.info]}>
+        <View style={[styles.toastContainer, { bottom: insets.bottom + 20 }]}>
+          <View style={[
+            styles.toastCard, 
+            toast.type === 'success' ? { backgroundColor: colors.success } :
+            toast.type === 'error' ? { backgroundColor: colors.error } :
+            { backgroundColor: colors.primary }
+          ]}>
             {toast.type === 'success' && <CheckCircle color="#fff" size={20} />}
             {toast.type === 'error' && <AlertTriangle color="#fff" size={20} />}
             {toast.type === 'info' && <Info color="#fff" size={20} />}
@@ -80,10 +96,19 @@ export default function RootLayout() {
   );
 }
 
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <RootApp />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
 const styles = StyleSheet.create({
   toastContainer: {
     position: 'absolute',
-    bottom: 50,
     left: 20,
     right: 20,
     zIndex: 9999,
@@ -101,15 +126,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
     width: '100%',
-  },
-  success: {
-    backgroundColor: '#2E7D32',
-  },
-  error: {
-    backgroundColor: '#C62828',
-  },
-  info: {
-    backgroundColor: '#1976D2',
   },
   toastText: {
     color: '#fff',

@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Platform } from 'react-native';
 import { useMarketplaceStore, Order } from '../../store/marketplaceStore';
 import { useAuthStore } from '../../store/authStore';
 import { useRouter } from 'expo-router';
-import { MessageSquare, MapPin, CheckCircle, Navigation, Clock, Star } from 'lucide-react-native';
+import { MessageSquare, MapPin, CheckCircle, Navigation, Clock, Star, Phone } from 'lucide-react-native';
+import Modal from 'react-native-modal';
 
 export default function Dashboard() {
-  const { orders, rateProvider } = useMarketplaceStore();
+  const { orders, rateProvider, providers } = useMarketplaceStore();
   const { user } = useAuthStore();
   const router = useRouter();
 
   const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [callModalOrder, setCallModalOrder] = useState<Order | null>(null);
 
   const userOrders = user ? orders.filter(o => o.customerId === user.id) : [];
 
@@ -36,6 +38,8 @@ export default function Dashboard() {
       case 'accepted':
       case 'active':
         return `Provider Assigned - Preparing & traveling (Est. ETA: ${eta} mins)`;
+      case 'on_the_way':
+        return `Provider is on the way (Est. ETA: ${eta} mins)`;
       case 'in_progress':
         return "Service In Progress - Provider is working";
       case 'completed':
@@ -48,7 +52,7 @@ export default function Dashboard() {
   };
 
   const getTimelineStepStyle = (currentStatus: string, stepName: string) => {
-    const statuses = ['pending', 'accepted', 'in_progress', 'completed'];
+    const statuses = ['pending', 'accepted', 'on_the_way', 'in_progress', 'completed'];
     let normalizedStatus = currentStatus;
     if (normalizedStatus === 'active') {
       normalizedStatus = 'accepted';
@@ -77,7 +81,7 @@ export default function Dashboard() {
               <Text style={styles.serviceType}>
                 {order.serviceType.toUpperCase()} Service
               </Text>
-              <Text style={styles.orderId}>ID: #{order.id.toUpperCase().substr(4, 6)}</Text>
+              <Text style={styles.orderId}>ID: #{order.id ? order.id.toUpperCase().substring(4, 10) : 'UNK'}</Text>
             </View>
             <Text style={styles.price}>₨ {order.price}</Text>
           </View>
@@ -96,8 +100,12 @@ export default function Dashboard() {
             
             if (order.status === 'accepted' || order.status === 'active') {
               statusTitle = "Provider Assigned";
-              statusDesc = `${order.providerName} has accepted your request and is now assigned to your service.`;
+              statusDesc = `${order.providerName} has accepted your request.`;
               statusColor = "#f59e0b"; // Premium Amber
+            } else if (order.status === 'on_the_way') {
+              statusTitle = "On the Way";
+              statusDesc = `${order.providerName} is on the way to your location.`;
+              statusColor = "#f97316"; // Orange
             } else if (order.status === 'in_progress') {
               statusTitle = "Service In Progress";
               statusDesc = "The service professional is currently on-site working on your request.";
@@ -139,6 +147,8 @@ export default function Dashboard() {
               <View style={styles.timelineLine} />
               <View style={[styles.timelineNode, getTimelineStepStyle(order.status, 'accepted')]} />
               <View style={styles.timelineLine} />
+              <View style={[styles.timelineNode, getTimelineStepStyle(order.status, 'on_the_way')]} />
+              <View style={styles.timelineLine} />
               <View style={[styles.timelineNode, getTimelineStepStyle(order.status, 'in_progress')]} />
               <View style={styles.timelineLine} />
               <View style={[styles.timelineNode, getTimelineStepStyle(order.status, 'completed')]} />
@@ -153,6 +163,7 @@ export default function Dashboard() {
             <View style={styles.timelineLabels}>
               <Text style={styles.timelineLabel}>Confirmed</Text>
               <Text style={styles.timelineLabel}>Assigned</Text>
+              <Text style={styles.timelineLabel}>On the Way</Text>
               <Text style={styles.timelineLabel}>In Progress</Text>
               <Text style={styles.timelineLabel}>Completed</Text>
             </View>
@@ -165,15 +176,37 @@ export default function Dashboard() {
 
           {/* Actions */}
           <View style={styles.actionRow}>
-            {['pending', 'accepted', 'in_progress'].includes(order.status) && (
-              <TouchableOpacity 
-                style={styles.chatBtn}
-                onPress={() => router.push(`/(chat)/${order.negotiationId}`)}
-                activeOpacity={0.8}
-              >
-                <MessageSquare color="#fff" size={16} />
-                <Text style={styles.chatBtnTxt}>Chat with Professional</Text>
-              </TouchableOpacity>
+            {['pending', 'accepted', 'on_the_way', 'in_progress'].includes(order.status) && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity 
+                  style={[styles.chatBtn, { flex: 1, paddingVertical: 10, paddingHorizontal: 4 }]}
+                  onPress={() => router.push(`/(chat)/${order.negotiationId}`)}
+                  activeOpacity={0.8}
+                >
+                  <MessageSquare color="#fff" size={16} />
+                  <Text style={[styles.chatBtnTxt, { fontSize: 13, marginLeft: 4 }]}>Chat</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={[styles.chatBtn, { flex: 1, backgroundColor: '#f97316', paddingVertical: 10, paddingHorizontal: 4 }]}
+                  onPress={() => setCallModalOrder(order)}
+                  activeOpacity={0.8}
+                >
+                  <Phone color="#fff" size={16} />
+                  <Text style={[styles.chatBtnTxt, { fontSize: 13, marginLeft: 4 }]}>Call</Text>
+                </TouchableOpacity>
+
+                {['accepted', 'on_the_way', 'in_progress'].includes(order.status) && (
+                  <TouchableOpacity 
+                    style={[styles.chatBtn, { flex: 1, backgroundColor: '#4CAF50', paddingVertical: 10, paddingHorizontal: 4 }]}
+                    onPress={() => alert('Live tracking map will be displayed here.')}
+                    activeOpacity={0.8}
+                  >
+                    <Navigation color="#fff" size={16} />
+                    <Text style={[styles.chatBtnTxt, { fontSize: 13, marginLeft: 4 }]}>Track</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
 
             {/* Premium Job Rating Screen & Submission Card */}
@@ -234,6 +267,51 @@ export default function Dashboard() {
           </View>
         </View>
       ))}
+
+      {/* Call Options Modal */}
+      <Modal 
+        isVisible={!!callModalOrder}
+        onBackdropPress={() => setCallModalOrder(null)}
+        onBackButtonPress={() => setCallModalOrder(null)}
+        style={{ margin: 0, justifyContent: 'flex-end' }}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Contact {callModalOrder?.providerName}</Text>
+          <Text style={styles.modalSubtitle}>Choose how you want to connect</Text>
+          
+          <TouchableOpacity 
+            style={[styles.modalBtn, { backgroundColor: '#4CAF50' }]} 
+            onPress={() => {
+              const phone = providers.find(p => p.id === callModalOrder?.providerId)?.phone || '03001234567';
+              Linking.openURL(`whatsapp://send?phone=${phone.replace(/[^0-9]/g, '')}`);
+              setCallModalOrder(null);
+            }}
+          >
+            <MessageSquare color="#fff" size={20} style={{ marginRight: 10 }} />
+            <Text style={styles.modalBtnTxt}>WhatsApp Message</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.modalBtn, { backgroundColor: '#208AEF' }]} 
+            onPress={() => {
+              const phone = providers.find(p => p.id === callModalOrder?.providerId)?.phone || '03001234567';
+              Linking.openURL(`tel:${phone}`);
+              setCallModalOrder(null);
+            }}
+          >
+            <Phone color="#fff" size={20} style={{ marginRight: 10 }} />
+            <Text style={styles.modalBtnTxt}>Regular SIM Call</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.modalCancelBtn} 
+            onPress={() => setCallModalOrder(null)}
+          >
+            <Text style={styles.modalCancelTxt}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
     </ScrollView>
   );
 }
@@ -350,5 +428,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#1e293b',
-  }
+  },
+  modalContent: { backgroundColor: '#fff', padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24 },
+  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#1a1f2c', marginBottom: 6, textAlign: 'center' },
+  modalSubtitle: { fontSize: 14, color: '#68778d', marginBottom: 24, textAlign: 'center' },
+  modalBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: 12, marginBottom: 12 },
+  modalBtnTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  modalCancelBtn: { paddingVertical: 14, alignItems: 'center', marginTop: 8 },
+  modalCancelTxt: { color: '#ef4444', fontSize: 16, fontWeight: 'bold' }
 });

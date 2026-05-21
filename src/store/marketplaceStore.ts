@@ -37,7 +37,7 @@ const storageApi = (typeof AsyncStorage !== 'undefined' && AsyncStorage !== null
   }
 } : fallbackStorage;
 
-export type OrderStatus = 'pending' | 'accepted' | 'active' | 'in_progress' | 'completed' | 'cancelled';
+export type OrderStatus = 'pending' | 'accepted' | 'active' | 'on_the_way' | 'in_progress' | 'completed' | 'cancelled';
 
 export interface Order {
   id: string;
@@ -196,47 +196,39 @@ export const useMarketplaceStore = create<MarketplaceState>()(
           orders: [newOrder, ...state.orders] 
         }));
 
-        // Trigger auto-simulation for mock Accept/Decline after 4 seconds
-        setTimeout(() => {
-          set((currentState) => {
-            const order = currentState.orders.find(o => o.id === id);
-            if (order && order.status === 'pending') {
-              const accept = Math.random() < 0.85;
-              const nextStatus: OrderStatus = accept ? 'accepted' : 'cancelled';
-              
-              const updatedOrders = currentState.orders.map(o => 
-                o.id === id ? { ...o, status: nextStatus } : o
-              );
+        // If the provider is a mock provider, auto-accept. If it's a real registered user, they must accept manually.
+        const isRealUser = orderData.providerId && orderData.providerId.startsWith('usr-') && orderData.providerId !== 'usr-provider'; // 'usr-provider' is our mock test user
+        
+        if (!isRealUser) {
+          setTimeout(() => {
+            set((currentState) => {
+              const order = currentState.orders.find(o => o.id === id);
+              if (order && order.status === 'pending') {
+                const accept = Math.random() < 0.95; // mostly accept mock orders
+                const nextStatus: OrderStatus = accept ? 'accepted' : 'cancelled';
+                
+                const updatedOrders = currentState.orders.map(o => 
+                  o.id === id ? { ...o, status: nextStatus } : o
+                );
 
-              const providerName = order.providerName;
-              const msg = accept 
-                ? `🎉 ${providerName} has ACCEPTED your service request!` 
-                : `❌ ${providerName} declined your request. Please try another provider.`;
-              
-              if (accept) {
-                // Auto advance from "Provider Assigned" to "Service In Progress" (in_progress) after 4 seconds
-                setTimeout(() => {
-                  currentState.updateOrderStatus(id, 'in_progress');
-                  
-                  // Auto-advance from "Service In Progress" to "Completed" after 6 seconds
-                  setTimeout(() => {
-                    currentState.completeJob(id, order.price);
-                  }, 6000);
-                }, 4000);
+                const providerName = order.providerName;
+                const msg = accept 
+                  ? `🎉 ${providerName} has ACCEPTED your service request!` 
+                  : `❌ ${providerName} declined your request. Please try another provider.`;
+
+                return {
+                  orders: updatedOrders,
+                  toast: {
+                    message: msg,
+                    type: accept ? 'success' : 'error',
+                    visible: true
+                  }
+                };
               }
-
-              return {
-                orders: updatedOrders,
-                toast: {
-                  message: msg,
-                  type: accept ? 'success' : 'error',
-                  visible: true
-                }
-              };
-            }
-            return currentState;
-          });
-        }, 4000);
+              return currentState;
+            });
+          }, 3000);
+        }
 
         return id;
       },

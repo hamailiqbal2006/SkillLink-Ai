@@ -3,14 +3,21 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingVi
 import { useAuthStore } from '../../store/authStore';
 import { useRouter } from 'expo-router';
 import { Mail, Lock, LogIn } from 'lucide-react-native';
+import { useAppTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  
   const { login } = useAuthStore();
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
 
   const handleLogin = async () => {
     setError('');
@@ -45,30 +52,30 @@ export default function Login() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={styles.card}>
+    <KeyboardAvoidingView style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <LogIn color="#208AEF" size={32} />
+          <View style={[styles.logoContainer, { backgroundColor: colors.backgroundElement }]}>
+            <LogIn color={colors.primary} size={32} />
           </View>
-          <Text style={styles.title}>SkillLink AI</Text>
-          <Text style={styles.subtitle}>Log in to access your services marketplace</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t('auth.loginTitle')}</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t('auth.loginSubtitle')}</Text>
         </View>
         
         {error ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
+          <View style={[styles.errorBox, { backgroundColor: colors.error + '15', borderColor: colors.error + '40' }]}>
+            <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
           </View>
         ) : null}
 
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Email Address</Text>
-          <View style={styles.inputContainer}>
-            <Mail color="#666" size={20} style={styles.icon} />
+          <Text style={[styles.label, { color: colors.text }]}>{t('auth.emailLabel')}</Text>
+          <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <Mail color={colors.textSecondary} size={20} style={styles.icon} />
             <TextInput
-              style={styles.input}
-              placeholder="Enter your email address"
-              placeholderTextColor="#999"
+              style={[styles.input, { color: colors.text }]}
+              placeholder={t('auth.emailPlaceholder')}
+              placeholderTextColor={colors.textSecondary}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -78,13 +85,13 @@ export default function Login() {
         </View>
         
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Password</Text>
-          <View style={styles.inputContainer}>
-            <Lock color="#666" size={20} style={styles.icon} />
+          <Text style={[styles.label, { color: colors.text }]}>{t('auth.passwordLabel')}</Text>
+          <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <Lock color={colors.textSecondary} size={20} style={styles.icon} />
             <TextInput
-              style={styles.input}
-              placeholder="Enter your password"
-              placeholderTextColor="#999"
+              style={[styles.input, { color: colors.text }]}
+              placeholder={t('auth.passwordPlaceholder')}
+              placeholderTextColor={colors.textSecondary}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -93,19 +100,25 @@ export default function Login() {
         </View>
         
         <TouchableOpacity 
-          style={[styles.button, (!email.trim() || !password) && styles.buttonDisabled]} 
+          style={[
+            styles.button, 
+            { backgroundColor: colors.primary, shadowColor: colors.primary },
+            (!email.trim() || !password) && [styles.buttonDisabled, { backgroundColor: colors.primary + '80' }]
+          ]} 
           onPress={handleLogin}
           disabled={!email.trim() || !password || loading}
         >
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>Log In</Text>
+            <Text style={styles.buttonText}>{t('auth.loginBtn')}</Text>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => router.replace('/(auth)/signup')} style={styles.footerLink}>
-          <Text style={styles.footerText}>Don't have an account? <Text style={styles.linkText}>Sign up</Text></Text>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+            {t('auth.noAccount')} <Text style={[styles.linkText, { color: colors.primary }]}>{t('auth.signupLink')}</Text>
+          </Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -113,23 +126,23 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#f5f7fb' },
-  card: { backgroundColor: '#fff', borderRadius: 24, padding: 24, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  container: { flex: 1, justifyContent: 'center', padding: 20 },
+  card: { borderRadius: 24, padding: 24, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   header: { alignItems: 'center', marginBottom: 28 },
-  logoContainer: { width: 64, height: 64, borderRadius: 20, backgroundColor: '#eef6ff', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  title: { fontSize: 28, fontWeight: 'bold', color: '#1a1f2c', letterSpacing: 0.5 },
-  subtitle: { fontSize: 14, color: '#68778d', textAlign: 'center', marginTop: 6, lineHeight: 20 },
-  errorBox: { backgroundColor: '#fff2f2', padding: 12, borderRadius: 12, marginBottom: 16, borderWidth: 1, borderColor: '#ffd1d1' },
-  errorText: { color: '#d32f2f', textAlign: 'center', fontSize: 13, fontWeight: '500' },
+  logoContainer: { width: 64, height: 64, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+  title: { fontSize: 28, fontWeight: 'bold', letterSpacing: 0.5 },
+  subtitle: { fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+  errorBox: { padding: 12, borderRadius: 12, marginBottom: 16, borderWidth: 1 },
+  errorText: { textAlign: 'center', fontSize: 13, fontWeight: '500' },
   formGroup: { marginBottom: 16 },
-  label: { fontSize: 14, fontWeight: '600', color: '#3a4454', marginBottom: 8 },
-  inputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', paddingHorizontal: 14 },
+  label: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  inputContainer: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, paddingHorizontal: 14 },
   icon: { marginRight: 10 },
-  input: { flex: 1, paddingVertical: 14, fontSize: 15, color: '#1a1f2c' },
-  button: { backgroundColor: '#208AEF', paddingVertical: 15, borderRadius: 12, alignItems: 'center', marginTop: 12, shadowColor: '#208AEF', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  buttonDisabled: { backgroundColor: '#a5d1f9', shadowOpacity: 0, elevation: 0 },
+  input: { flex: 1, paddingVertical: 14, fontSize: 15 },
+  button: { paddingVertical: 15, borderRadius: 12, alignItems: 'center', marginTop: 12, shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  buttonDisabled: { shadowOpacity: 0, elevation: 0 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
   footerLink: { marginTop: 20, alignItems: 'center' },
-  footerText: { color: '#68778d', fontSize: 14 },
-  linkText: { color: '#208AEF', fontWeight: '700' }
+  footerText: { fontSize: 14 },
+  linkText: { fontWeight: '700' }
 });

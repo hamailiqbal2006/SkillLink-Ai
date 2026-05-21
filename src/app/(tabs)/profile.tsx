@@ -2,11 +2,13 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useAuthStore } from '../../store/authStore';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
-import { User, Mail, Phone, MapPin, CheckCircle, LogOut } from 'lucide-react-native';
+import { User, Mail, Phone, MapPin, CheckCircle, Settings } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 
 export default function ProfileScreen() {
   const { user, logout } = useAuthStore();
   const { orders } = useMarketplaceStore();
+  const router = useRouter();
 
   if (!user) return null;
 
@@ -112,9 +114,9 @@ export default function ProfileScreen() {
         })
       )}
 
-      <TouchableOpacity style={styles.logoutBtn} onPress={logout} activeOpacity={0.8}>
-        <LogOut color="#fff" size={18} style={{ marginRight: 8 }} />
-        <Text style={styles.logoutTxt}>Log Out</Text>
+      <TouchableOpacity style={styles.settingsBtn} onPress={() => router.push('/settings')} activeOpacity={0.8}>
+        <Settings color="#fff" size={20} style={{ marginRight: 8 }} />
+        <Text style={styles.settingsTxt}>App Settings</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -139,8 +141,8 @@ const styles = StyleSheet.create({
   historyProvider: { fontSize: 13, color: '#4a5568', marginBottom: 8, fontWeight: '500' },
   ratingRow: { flexDirection: 'row', alignItems: 'center' },
   historyRating: { fontSize: 13, fontWeight: 'bold', color: '#e65100' },
-  logoutBtn: { flexDirection: 'row', backgroundColor: '#ef4444', paddingVertical: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 24, shadowColor: '#ef4444', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  logoutTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  settingsBtn: { flexDirection: 'row', backgroundColor: '#64748b', paddingVertical: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 24, shadowColor: '#64748b', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  settingsTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
   emptyHistoryCard: {
     backgroundColor: '#ffffff',
     borderRadius: 14,

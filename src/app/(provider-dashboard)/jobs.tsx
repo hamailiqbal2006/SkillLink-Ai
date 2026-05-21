@@ -1,26 +1,28 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Linking, Platform } from 'react-native';
+import Modal from 'react-native-modal';
 import { useMarketplaceStore, Order } from '../../store/marketplaceStore';
 import { useAuthStore } from '../../store/authStore';
 import { useRouter } from 'expo-router';
-import { MapPin, Clock, MessageSquare, Play, CheckCircle2, XCircle } from 'lucide-react-native';
+import { MapPin, Clock, MessageSquare, Play, CheckCircle2, XCircle, Navigation, Phone } from 'lucide-react-native';
 
 export default function ProviderJobsScreen() {
-  const { orders, updateOrderStatus, completeJob, showToast, providers } = useMarketplaceStore();
-  const { user } = useAuthStore();
+  const { orders = [], updateOrderStatus, completeJob, showToast, providers = [] } = useMarketplaceStore() || {};
+  const { user } = useAuthStore() || {};
   const router = useRouter();
+  const [callModalOrder, setCallModalOrder] = useState<Order | null>(null);
 
-  if (!user) return null;
+  if (!user || !user.id) return null;
 
   // Dynamically map logged-in provider user to their provider ID in database
-  const providerProfile = providers.find(p => p.name.toLowerCase() === user.name.toLowerCase());
+  const providerProfile = providers.find(p => p?.name?.toLowerCase() === user?.name?.toLowerCase());
   const currentProviderId = providerProfile ? providerProfile.id : (user.id === 'usr-provider' ? 'p1' : user.id);
 
   // Filter orders that belong to this logged-in provider
-  const providerJobs = orders.filter(o => o.providerId === currentProviderId); 
+  const providerJobs = (orders || []).filter(o => o?.providerId === currentProviderId); 
 
-  const pendingJobs = providerJobs.filter(o => o.status === 'pending');
-  const activeJobs = providerJobs.filter(o => ['accepted', 'in_progress'].includes(o.status));
+  const pendingJobs = providerJobs.filter(o => o?.status === 'pending');
+  const activeJobs = providerJobs.filter(o => o?.status && ['accepted', 'on_the_way', 'in_progress'].includes(o.status));
 
   const handleStatusChange = (orderId: string, status: any) => {
     updateOrderStatus(orderId, status);
@@ -31,8 +33,9 @@ export default function ProviderJobsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-      <Text style={styles.sectionHeader}>Incoming Requests ({pendingJobs.length})</Text>
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={styles.sectionHeader}>Incoming Requests ({pendingJobs.length})</Text>
       
       {pendingJobs.length === 0 ? (
         <View style={styles.emptyCard}>
@@ -42,11 +45,11 @@ export default function ProviderJobsScreen() {
         pendingJobs.map((job: Order) => (
           <View key={job.id} style={styles.card}>
             <View style={styles.cardHeader}>
-              <Text style={styles.serviceType}>{job.serviceCategory.toUpperCase()} Service</Text>
+              <Text style={styles.serviceType}>{job?.serviceCategory ? job.serviceCategory.toUpperCase() : 'SERVICE'} Service</Text>
               <Text style={styles.price}>₨ {job.price}</Text>
             </View>
             
-            <Text style={styles.customerName}>Client: Customer #{job.customerId.substr(4, 5).toUpperCase()}</Text>
+            <Text style={styles.customerName}>Client: Customer #{job.customerId ? job.customerId.substring(4, 9).toUpperCase() : 'UNKNOWN'}</Text>
 
             <View style={styles.row}>
               <MapPin color="#68778d" size={16} />
@@ -89,11 +92,11 @@ export default function ProviderJobsScreen() {
         activeJobs.map((job: Order) => (
           <View key={job.id} style={[styles.card, styles.activeBorder]}>
             <View style={styles.cardHeader}>
-              <Text style={styles.serviceType}>{job.serviceCategory.toUpperCase()} Service</Text>
-              <Text style={styles.activeBadge}>{job.status.toUpperCase()}</Text>
+              <Text style={styles.serviceType}>{job?.serviceCategory ? job.serviceCategory.toUpperCase() : 'SERVICE'} Service</Text>
+              <Text style={styles.activeBadge}>{job?.status ? job.status.toUpperCase() : 'ACTIVE'}</Text>
             </View>
 
-            <Text style={styles.customerName}>Client: Customer #{job.customerId.substr(4, 5).toUpperCase()}</Text>
+            <Text style={styles.customerName}>Client: Customer #{job.customerId ? job.customerId.substring(4, 9).toUpperCase() : 'UNKNOWN'}</Text>
             <Text style={styles.price}>Payout: ₨ {job.price}</Text>
 
             <View style={styles.actionRow}>
@@ -105,9 +108,32 @@ export default function ProviderJobsScreen() {
               >
                 <MessageSquare color="#208AEF" size={20} />
               </TouchableOpacity>
+
+              {/* Call Button */}
+              <TouchableOpacity 
+                style={[styles.circleBtn, { borderColor: '#ffd1d1', backgroundColor: '#fff2f2' }]} 
+                onPress={() => setCallModalOrder(job)}
+                activeOpacity={0.7}
+              >
+                <Phone color="#f97316" size={20} />
+              </TouchableOpacity>
               
               {/* Advance Status flow */}
               {job.status === 'accepted' && (
+                <TouchableOpacity 
+                  style={[styles.statusAdvanceBtn, { backgroundColor: '#f59e0b' }]}
+                  onPress={() => {
+                    handleStatusChange(job.id, 'on_the_way');
+                    showToast('Notification sent: Worker is on the way', 'info');
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Navigation color="#fff" size={16} style={{ marginRight: 6 }} />
+                  <Text style={styles.statusAdvanceTxt}>Start Journey</Text>
+                </TouchableOpacity>
+              )}
+
+              {job.status === 'on_the_way' && (
                 <TouchableOpacity 
                   style={[styles.statusAdvanceBtn, { backgroundColor: '#208AEF' }]}
                   onPress={() => handleStatusChange(job.id, 'in_progress')}
@@ -132,7 +158,53 @@ export default function ProviderJobsScreen() {
           </View>
         ))
       )}
-    </ScrollView>
+      </ScrollView>
+
+      {/* Call Options Modal */}
+      <Modal 
+        isVisible={!!callModalOrder}
+        onBackdropPress={() => setCallModalOrder(null)}
+        onBackButtonPress={() => setCallModalOrder(null)}
+        style={{ margin: 0, justifyContent: 'flex-end' }}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Contact Customer</Text>
+          <Text style={styles.modalSubtitle}>Choose how you want to connect</Text>
+          
+          <TouchableOpacity 
+            style={[styles.modalBtn, { backgroundColor: '#4CAF50' }]} 
+            onPress={() => {
+              const phone = user?.whatsapp || '03001234567';
+              Linking.openURL(`whatsapp://send?phone=${phone.replace(/[^0-9]/g, '')}`);
+              setCallModalOrder(null);
+            }}
+          >
+            <MessageSquare color="#fff" size={20} style={{ marginRight: 10 }} />
+            <Text style={styles.modalBtnTxt}>WhatsApp Message</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.modalBtn, { backgroundColor: '#208AEF' }]} 
+            onPress={() => {
+              const phone = user?.whatsapp || '03001234567';
+              Linking.openURL(`tel:${phone}`);
+              setCallModalOrder(null);
+            }}
+          >
+            <Phone color="#fff" size={20} style={{ marginRight: 10 }} />
+            <Text style={styles.modalBtnTxt}>Regular SIM Call</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.modalCancelBtn} 
+            onPress={() => setCallModalOrder(null)}
+          >
+            <Text style={styles.modalCancelTxt}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
+    </View>
   );
 }
 
@@ -160,5 +232,12 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 16, alignItems: 'center' },
   circleBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#eef6ff', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#d0e5ff' },
   statusAdvanceBtn: { flex: 1, flexDirection: 'row', paddingVertical: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  statusAdvanceTxt: { color: '#fff', fontWeight: 'bold', fontSize: 14 }
+  statusAdvanceTxt: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+  modalContent: { backgroundColor: '#fff', padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24 },
+  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#1a1f2c', marginBottom: 6, textAlign: 'center' },
+  modalSubtitle: { fontSize: 14, color: '#68778d', marginBottom: 24, textAlign: 'center' },
+  modalBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: 12, marginBottom: 12 },
+  modalBtnTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  modalCancelBtn: { paddingVertical: 14, alignItems: 'center', marginTop: 8 },
+  modalCancelTxt: { color: '#ef4444', fontSize: 16, fontWeight: 'bold' }
 });

@@ -13,6 +13,13 @@ export interface UserProfile {
   locationType: LocationType;
   lat: number;
   lng: number;
+  jobTitle?: string;
+  estimatedPrice?: number;
+  cnic?: string;
+  cnicVerified: boolean;
+  language: 'en' | 'ur';
+  gpsLat?: number;
+  gpsLng?: number;
 }
 
 interface AuthState {
@@ -21,6 +28,7 @@ interface AuthState {
   usersDb: Record<string, UserProfile & { passwordHash: string }>;
   login: (email: string, password: string) => { success: boolean; error?: string };
   signup: (profile: Omit<UserProfile, 'id' | 'lat' | 'lng'> & { lat?: number; lng?: number; password?: string }) => { success: boolean; error?: string };
+  updateLocation: (lat: number, lng: number) => void;
   logout: () => void;
 }
 
@@ -38,6 +46,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       locationType: 'home',
       lat: 33.6844,
       lng: 73.0479,
+      cnicVerified: false,
+      language: 'en',
       passwordHash: 'password123'
     },
     'provider@skilllink.ai': {
@@ -50,6 +60,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       locationType: 'shop',
       lat: 33.6934,
       lng: 73.0124,
+      jobTitle: 'AC Service',
+      estimatedPrice: 1500,
+      cnicVerified: true,
+      language: 'en',
       passwordHash: 'password123'
     },
     'ali@skilllink.ai': {
@@ -62,6 +76,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       locationType: 'shop',
       lat: 33.6844,
       lng: 73.0479,
+      jobTitle: 'Electrician',
+      estimatedPrice: 2000,
+      cnicVerified: true,
+      language: 'en',
       passwordHash: 'password123'
     },
     'bilal@skilllink.ai': {
@@ -74,6 +92,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       locationType: 'shop',
       lat: 33.6934,
       lng: 73.0124,
+      jobTitle: 'Plumber',
+      estimatedPrice: 1200,
+      cnicVerified: false,
+      language: 'ur',
       passwordHash: 'password123'
     }
   },
@@ -125,7 +147,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       locationType: profile.locationType,
       lat,
       lng,
-      passwordHash
+      jobTitle: profile.jobTitle,
+      estimatedPrice: profile.estimatedPrice,
+      cnic: profile.cnic,
+      cnicVerified: false,
+      language: profile.language || 'en',
+      passwordHash,
+      gpsLat: profile.gpsLat,
+      gpsLng: profile.gpsLng
     };
 
     const newDb = {
@@ -145,4 +174,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   
   logout: () => set({ isAuthenticated: false, user: null }),
+
+  updateLocation: (lat: number, lng: number) => {
+    set((state) => {
+      if (!state.user) return state;
+      const updatedUser = { ...state.user, gpsLat: lat, gpsLng: lng };
+      
+      // Update usersDb as well
+      const updatedDb = { ...state.usersDb };
+      const emailKey = updatedUser.email.toLowerCase().trim();
+      if (updatedDb[emailKey]) {
+        updatedDb[emailKey] = { ...updatedDb[emailKey], gpsLat: lat, gpsLng: lng };
+      }
+
+      return {
+        user: updatedUser,
+        usersDb: updatedDb
+      };
+    });
+  }
 }));

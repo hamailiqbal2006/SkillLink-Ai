@@ -1,0 +1,112 @@
+export const ur = {
+  auth: {
+    loginTitle: 'SkillLink Ai',
+    loginSubtitle: 'Apni services marketplace mein log in karein',
+    emailLabel: 'Email Address',
+    emailPlaceholder: 'Apna email address likhein',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Apna password likhein',
+    loginBtn: 'Log In',
+    noAccount: "Account nahi hai?",
+    signupLink: 'Sign up',
+    
+    createAccount: 'Account Banayein',
+    createSubtitle: "Pakistan ke behtareen service network mein shamil hon",
+    languageSelect: 'Preferred Language (Zaban)',
+    fullName: 'Pura Naam',
+    fullNamePlaceholder: 'Apna pura naam likhein',
+    whatsappLabel: 'WhatsApp Number (Zaroori)',
+    whatsappPlaceholder: '03xx-xxxxxxx',
+    registerAs: 'Register As',
+    serviceSeeker: 'Service Seeker (Grahak)',
+    worker: 'Worker (Kaam karne wala)',
+    
+    jobTitle: 'Job Title (Kaam)',
+    estimatedPrice: 'Estimated Price (Andazan Qeemat Rs)',
+    cnic: 'CNIC (Optional)',
+    cnicPlaceholder: 'XXXXX-XXXXXXX-X',
+    
+    locationType: 'Location Type',
+    home: 'Ghar',
+    shop: 'Dukan',
+    signupBtn: 'Sign Up',
+    haveAccount: 'Pehle se account hai?',
+    loginLink: 'Log in',
+    
+    locationMandatory: 'Ghar ya Dukan ki Location (Zaroori)'
+  },
+  tabs: {
+    home: 'AI Request',
+    dashboard: 'Meri Services',
+    providers: 'Matches',
+    profile: 'Profile',
+    jobs: 'Kaam & Requests',
+    earnings: 'Aamdani'
+  },
+  home: {
+    heroText: 'Aaj aapko kis service ki zaroorat hai?',
+    label: 'Apna masla wazeh karein',
+    helperText: 'Misaal: "AC kharab hai aur cooling nahi kar raha" ya "electrician for switch board repair"',
+    inputPlaceholder: 'Maslan: Electrician chahiye fan repair ke liye',
+    findBtn: 'Tasdeeq Shuda Workers Talash Karein',
+    matchesFor: 'Top Matches for',
+    clear: 'Clear',
+    aiMatch: 'AI Match Recommendation',
+    away: 'km door',
+    available: 'Abhi Dastiyab',
+    busy: 'Masroof',
+    estPrice: 'Andazan Qeemat:',
+    chatBtn: 'Chat & Negotiate Rate'
+  },
+  dashboard: {
+    trackOrders: 'Apne Orders Track Karein',
+    noOrders: 'Koi Active Order Nahi',
+    noOrdersDesc: 'Request screen par jayen, apna masla batayen aur service book karein.',
+    assignedPro: 'Assigned Professional:',
+    orderConfirmed: 'ORDER CONFIRMED',
+    providerAssigned: 'PROVIDER ASSIGNED',
+    serviceInProgress: 'SERVICE IN PROGRESS',
+    completed: 'MUKAMMAL',
+    distance: 'Fasla',
+    estArrival: 'Est. Arrival',
+    trackWorker: 'Worker ko Track Karein',
+    callWorker: 'Worker ko Call Karein',
+    chatPro: 'Professional se Chat Karein',
+    rateExp: 'Apna tajurba rate karein',
+    submitRating: 'Rating Submit Karein',
+    mins: 'mins',
+    cancelled: 'Ye booking cancel ho gai thi.'
+  },
+  chat: {
+    preOrder: 'Pre-order Negotiation',
+    converted: 'Order ban gaya',
+    negotiateLabel: 'Rate aur detail tay karein',
+    placeOrder: 'Order Place Karein',
+    typeMsg: 'Message likhein...'
+  },
+  jobs: {
+    incoming: 'Nai Requests',
+    ongoing: 'Chaltay hue Kaam',
+    reject: 'Reject',
+    accept: 'Accept Job',
+    client: 'Client:',
+    payout: 'Mawza (Payout):',
+    notStarted: 'Abhi shuru nahi kiya',
+    onTheWay: 'Rastay mein hoon (On The Way)',
+    startWork: 'Kaam Shuru Karein',
+    markCompleted: 'Mukammal Mark Karein'
+  },
+  profile: {
+    editProfile: 'Profile Edit Karein',
+    takingRequests: 'Nai requests le rahe hain?',
+    withdrawMethods: 'Paise Nikalwane ke Tariqay',
+    withdrawFunds: 'Withdraw Funds to',
+    logout: 'Log Out',
+    theme: 'Theme',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
+    language: 'Zaban',
+    serviceHistory: 'Service Booking History'
+  }
+};

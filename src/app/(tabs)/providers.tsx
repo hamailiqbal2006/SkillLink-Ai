@@ -4,7 +4,10 @@ import { useMarketplaceStore } from '../../store/marketplaceStore';
 import { useChatStore } from '../../store/chatStore';
 import { useAuthStore } from '../../store/authStore';
 import { useRouter } from 'expo-router';
-import { MessageSquare, Users, Star, MapPin, Sparkles, CheckCircle2, ShieldCheck, AlertTriangle } from 'lucide-react-native';
+import { MessageSquare, Users, Star, MapPin, Sparkles, CheckCircle2, ShieldCheck, AlertTriangle, BadgeCheck, Search } from 'lucide-react-native';
+import { useAppTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n';
+import { TextInput } from 'react-native';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Services' },
@@ -18,16 +21,53 @@ const CATEGORIES = [
 ];
 
 export default function ProvidersScreen() {
-  const { providers } = useMarketplaceStore();
+  const { providers: mockMarketplaceProviders } = useMarketplaceStore();
   const { createSession } = useChatStore();
-  const { user } = useAuthStore();
+  const { user, usersDb } = useAuthStore();
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const { t } = useTranslation();
   
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredProviders = selectedCategory === 'all' 
-    ? providers 
-    : providers.filter(p => p.serviceCategory === selectedCategory);
+  // Merge registered providers from AuthStore with mock ones
+  const registeredProviders = Object.values(usersDb)
+    .filter(u => u.role === 'provider' && u.id !== user?.id)
+    .map(u => ({
+      id: u.id,
+      name: u.name,
+      serviceCategory: u.jobTitle?.toLowerCase().includes('ac') ? 'ac' :
+                       u.jobTitle?.toLowerCase().includes('plumber') ? 'plumber' :
+                       u.jobTitle?.toLowerCase().includes('electrician') ? 'electrician' :
+                       u.jobTitle?.toLowerCase().includes('mechanic') ? 'mechanic' :
+                       u.jobTitle?.toLowerCase().includes('carpenter') ? 'carpenter' :
+                       u.jobTitle?.toLowerCase().includes('beautician') ? 'beautician' :
+                       u.jobTitle?.toLowerCase().includes('driver') ? 'driver' : 'other',
+      rating: 5.0,
+      distance: u.gpsLat && user?.gpsLat ? 
+        // Simple mock distance if GPS is available, otherwise 2.5
+        parseFloat((Math.sqrt(Math.pow(u.gpsLat - user.gpsLat, 2) + Math.pow(u.gpsLng! - user.gpsLng!, 2)) * 111).toFixed(1)) : 2.5,
+      priceEstimate: u.estimatedPrice || 1000,
+      availability: true,
+      lat: u.gpsLat || u.lat,
+      lng: u.gpsLng || u.lng,
+      jobTitle: u.jobTitle,
+      location: u.location,
+      reliabilityScore: 95,
+      cancellationRate: 0.0,
+      cnicVerified: u.cnicVerified,
+      phone: u.whatsapp,
+    }));
+
+  const allProviders = [...registeredProviders, ...mockMarketplaceProviders.filter(m => !registeredProviders.some(r => r.id === m.id))];
+
+  const filteredProviders = allProviders.filter(p => {
+    const matchesCat = selectedCategory === 'all' || p.serviceCategory === selectedCategory;
+    const matchesSearch = p.name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (p.jobTitle && p.jobTitle.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCat && matchesSearch;
+  });
 
   const getProviderScore = (p: any) => {
     let score = 0;
@@ -56,19 +96,37 @@ export default function ProvidersScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Search Bar */}
+      <View style={[styles.searchContainer, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+        <View style={[styles.searchInputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+          <Search color={colors.textSecondary} size={20} />
+          <TextInput
+            style={[styles.searchInput, { color: colors.text }]}
+            placeholder={t('tabs.providers') + "..."}
+            placeholderTextColor={colors.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </View>
+      </View>
+
       {/* Category Horizontal Filter List */}
-      <View style={styles.filterContainer}>
+      <View style={[styles.filterContainer, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           {CATEGORIES.map((cat) => {
             const isActive = selectedCategory === cat.id;
             return (
               <TouchableOpacity 
                 key={cat.id} 
-                style={[styles.filterTab, isActive && styles.filterTabActive]}
+                style={[
+                  styles.filterTab, 
+                  { backgroundColor: colors.background, borderColor: colors.border },
+                  isActive && [styles.filterTabActive, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]
+                ]}
                 onPress={() => setSelectedCategory(cat.id)}
               >
-                <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
+                <Text style={[styles.filterText, { color: colors.textSecondary }, isActive && [styles.filterTextActive, { color: colors.primary }]]}>
                   {cat.label}
                 </Text>
               </TouchableOpacity>
@@ -87,7 +145,7 @@ export default function ProvidersScreen() {
 
         {rankedProviders.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No service providers available in this category currently.</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No service providers found.</Text>
           </View>
         ) : (
           rankedProviders.map((provider, index) => {
@@ -95,17 +153,25 @@ export default function ProvidersScreen() {
             const rank = getRankIconAndLabel(index, score);
             
             return (
-              <View key={provider.id} style={styles.card}>
+              <View key={provider.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 {/* Ranking Tag */}
                 <View style={[styles.rankTag, rank.style]}>
                   <Sparkles color="#fff" size={12} style={{ marginRight: 4 }} />
                   <Text style={styles.rankTagText}>{rank.label}</Text>
                 </View>
 
-                <View style={styles.cardHeader}>
-                  <View>
-                    <Text style={styles.providerName}>{provider.name}</Text>
-                    <Text style={styles.categoryLabel}>{provider.serviceCategory.toUpperCase()}</Text>
+                <View style={[styles.cardHeader, { marginBottom: 6 }]}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      <Text style={[styles.providerName, { color: colors.text }]}>{provider.name}</Text>
+                      {provider.cnicVerified && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#E8F5E9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 }}>
+                          <BadgeCheck color="#2E7D32" size={12} style={{ marginRight: 2 }} />
+                          <Text style={{ color: '#2E7D32', fontSize: 10, fontWeight: 'bold' }}>Verified</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[styles.jobTitleText, { color: colors.primary }]}>{provider.jobTitle || provider.serviceCategory.toUpperCase()}</Text>
                   </View>
                   <View style={styles.ratingBox}>
                     <Star color="#F57C00" fill="#F57C00" size={16} />
@@ -140,8 +206,8 @@ export default function ProvidersScreen() {
                   </View>
                 </View>
 
-                <View style={styles.pricingSection}>
-                  <Text style={styles.priceLabel}>Base Price Estimate</Text>
+                <View style={[styles.pricingSection, { backgroundColor: colors.background }]}>
+                  <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>Estimated Price</Text>
                   <Text style={styles.priceValue}>₨ {provider.priceEstimate}</Text>
                 </View>
 
@@ -164,18 +230,21 @@ export default function ProvidersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f7fb' },
-  filterContainer: { backgroundColor: '#fff', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', shadowColor: '#000', shadowOpacity: 0.02, shadowRadius: 4, elevation: 1 },
+  searchContainer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, borderBottomWidth: 1 },
+  searchInputContainer: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 },
+  searchInput: { flex: 1, paddingVertical: 10, marginLeft: 8, fontSize: 15 },
+  filterContainer: { paddingVertical: 12, borderBottomWidth: 1, shadowColor: '#000', shadowOpacity: 0.02, shadowRadius: 4, elevation: 1 },
   filterScroll: { paddingHorizontal: 16, gap: 8 },
-  filterTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#e2e8f0' },
-  filterTabActive: { backgroundColor: '#eef6ff', borderColor: '#208AEF', borderWidth: 1.5 },
-  filterText: { fontSize: 13, color: '#68778d', fontWeight: '600' },
-  filterTextActive: { color: '#208AEF', fontWeight: '700' },
+  filterTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
+  filterTabActive: { borderWidth: 1.5 },
+  filterText: { fontSize: 13, fontWeight: '600' },
+  filterTextActive: { fontWeight: '700' },
   scrollContent: { padding: 20, paddingBottom: 40 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1a1f2c' },
+  headerTitle: { fontSize: 18, fontWeight: 'bold' },
   emptyContainer: { padding: 40, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { color: '#68778d', fontSize: 15, textAlign: 'center', lineHeight: 22 },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 18, marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 2, borderWidth: 1, borderColor: '#e2e8f0', paddingTop: 34, position: 'relative' },
+  emptyText: { fontSize: 15, textAlign: 'center', lineHeight: 22 },
+  card: { borderRadius: 16, padding: 18, marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 2, borderWidth: 1, borderColor: '#e2e8f0', paddingTop: 34, position: 'relative' },
   rankTag: { position: 'absolute', top: 0, left: 16, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 10, paddingVertical: 4, flexDirection: 'row', alignItems: 'center' },
   rankBest: { backgroundColor: '#FFD700' }, // Gold
   rankGreat: { backgroundColor: '#C0C0C0' }, // Silver
@@ -183,8 +252,8 @@ const styles = StyleSheet.create({
   rankStandard: { backgroundColor: '#708090' }, // Slate
   rankTagText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  providerName: { fontSize: 18, fontWeight: 'bold', color: '#1a1f2c' },
-  categoryLabel: { fontSize: 11, fontWeight: 'bold', color: '#208AEF', marginTop: 2, letterSpacing: 0.5 },
+  providerName: { fontSize: 18, fontWeight: 'bold' },
+  jobTitleText: { fontSize: 13, fontWeight: 'bold', marginTop: 4, letterSpacing: 0.3 },
   ratingBox: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff3e0', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   ratingText: { fontSize: 14, fontWeight: 'bold', color: '#e65100' },
   divider: { height: 1, backgroundColor: '#e2e8f0', marginVertical: 14 },

@@ -4,6 +4,7 @@ export interface ChatMessage {
   id: string;
   senderId: string;
   text: string;
+  imageUri?: string;
   timestamp: string;
 }
 
@@ -22,7 +23,7 @@ export interface NegotiationSession {
 interface ChatState {
   negotiationSessions: Record<string, NegotiationSession>;
   createSession: (customerId: string, providerId: string, providerName: string) => string;
-  sendMessage: (sessionId: string, senderId: string, text: string) => void;
+  sendMessage: (sessionId: string, senderId: string, text: string, imageUri?: string) => void;
   markConverted: (sessionId: string, orderId: string) => void;
 }
 
@@ -48,7 +49,7 @@ export const useChatStore = create<ChatState>((set) => ({
     return id;
   },
 
-  sendMessage: (sessionId, senderId, text) => {
+  sendMessage: (sessionId, senderId, text, imageUri) => {
     set((state) => {
       const session = state.negotiationSessions[sessionId];
       if (!session) return state;
@@ -57,6 +58,7 @@ export const useChatStore = create<ChatState>((set) => ({
         id: `msg-${Math.random().toString(36).substr(2, 9)}`,
         senderId,
         text,
+        imageUri,
         timestamp: new Date().toISOString()
       };
 

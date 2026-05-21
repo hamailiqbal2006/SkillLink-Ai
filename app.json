@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "SkillLink Ai",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "skilllink-ai",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.mobile"
+      "package": "com.skilllinkai.app"
     },
     "web": {
       "output": "static",
@@ -46,6 +46,7 @@
       "eas": {
         "projectId": "5db73feb-96fd-4af0-9ad5-005e114afa12"
       }
-    }
+    },
+    "owner": "npmrun"
   }
 }
